@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rainen Tools | 輕量高效線上工具箱</title>
+  <title>Rainen Tools | Fast, Browser-Native Micro-Utilities</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -17,7 +17,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
       background: radial-gradient(circle at top, #152142 0%, var(--bg) 60%);
       color: var(--text);
       min-height: 100vh;
@@ -46,8 +46,8 @@
     }
     h1 {
       margin: 0 0 12px;
-      font-size: clamp(28px, 5vw, 42px);
-      letter-spacing: -0.02em;
+      font-size: clamp(28px, 5vw, 44px);
+      letter-spacing: -0.025em;
     }
     header p {
       margin: 0 auto;
@@ -90,6 +90,8 @@
       justify-content: space-between;
       font-size: 12px;
       color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
     .card h2 {
       margin: 0;
@@ -143,17 +145,17 @@
   <div class="container">
     <header>
       <div class="badge">Rainen Tools</div>
-      <h1>輕量高效的免安裝線上工具箱</h1>
-      <p>專為日常工作與數據整理設計的實用網頁小工具，打開瀏覽器即可直接使用，所有運算皆在本地端完成。</p>
+      <h1>Fast, Browser-Native Micro-Utilities</h1>
+      <p>Clean, zero-install web tools built for everyday productivity and data workflows. Everything runs locally in your browser &mdash; your data never leaves your device.</p>
       
     </header>
     <main class="grid">
       <article class="card">
         <div class="card-meta"><span>Web Utility</span><span>2026-11-28</span></div>
-        <h2>智慧文字轉 CSV 整理器</h2>
-        <p class="tagline">一鍵將雜亂文字、清單與筆記自動結構化為表格與 CSV 檔案</p>
+        <h2>Text2CSV Cleaner</h2>
+        <p class="tagline">Turn messy lists, notes, and copied tables into clean CSV files in one click.</p>
         <div class="actions">
-          <a class="btn primary" href="./tools/text-to-csv-cleaner/">開啟工具 →</a>
+          <a class="btn primary" href="./tools/text-to-csv-cleaner/">Open Tool &rarr;</a>
         </div>
       </article>
     </main>

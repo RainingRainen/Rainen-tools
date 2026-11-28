@@ -1,29 +1,29 @@
 # Rainen Tools
 
-輕量、免安裝的線上效率工具箱，所有核心運算皆於瀏覽器本地端執行，部署於 GitHub Pages。
+Fast, zero-install, browser-native micro-utilities for everyday productivity and data workflows. Everything runs locally in your browser &mdash; your data never leaves your device.
 
-## 線上使用
+## Live Storefront
 
-開啟工具首頁即可直接使用所有已發佈的工具（`docs/` 目錄透過 GitHub Pages 自動發佈）。
+Published via GitHub Pages from the `/docs` directory.
 
-## 專案結構
+## Project Layout
 
 ```text
 .
-├── docs/                  # 公開發佈的靜態網頁工具與索引
-│   ├── index.html         # 工具首頁
-│   ├── tools.json         # 工具目錄索引
-│   └── tools/<slug>/      # 各工具獨立頁面
-├── main.py                # 自動化同步腳本
-├── factory.py             # 工具發佈與靜態頁建置腳本
-└── .github/workflows/     # 自動排程與部署設定
+├── docs/                  # Public static storefront & web utilities
+│   ├── index.html         # Storefront homepage
+│   ├── tools.json         # Public utility catalog
+│   └── tools/<slug>/      # Standalone web utility pages
+├── main.py                # Automation runner
+├── factory.py             # Static utility builder & catalog generator
+└── .github/workflows/     # Scheduled sync & deployment workflow
 ```
 
-## 環境變數（GitHub Secrets）
+## Configuration (GitHub Secrets)
 
-| 變數名稱 | 必填 | 說明 |
+| Secret | Required | Description |
 | :--- | :---: | :--- |
-| `TELEGRAM_BOT_TOKEN` | 必填 | 通知與遠端指令用 Bot Token |
-| `TELEGRAM_CHAT_ID` | 必填 | 授權使用的 Chat ID |
-| `GEMINI_API_KEY` | 必填 | 內容與工具輔助建置 API Key |
-| `PAYMENT_LINK` | 選填 | 進階版／贊助收款連結（如 Gumroad、Buy Me a Coffee、Stripe） |
+| `TELEGRAM_BOT_TOKEN` | Yes | Bot token for remote commands & notifications |
+| `TELEGRAM_CHAT_ID` | Yes | Authorized numeric Chat ID |
+| `GEMINI_API_KEY` | Yes | API key for build automation |
+| `PAYMENT_LINK` | Optional | Checkout or support URL (e.g., Gumroad, LemonSqueezy, Buy Me a Coffee, Stripe) |

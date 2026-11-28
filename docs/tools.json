@@ -1,9 +1,9 @@
 [
   {
     "slug": "text-to-csv-cleaner",
-    "title": "智慧文字轉 CSV 整理器",
-    "tagline": "一鍵將雜亂文字、清單與筆記自動結構化為表格與 CSV 檔案",
-    "summary": "專為知識工作者設計的文字清理工具。自動偵測分隔符號、智慧去除多餘空白與空行，即時預覽並一鍵匯出 CSV，告別手動對齊的痛苦。",
-    "created_at": "2026-11-28T07:12:48Z"
+    "title": "Text2CSV Cleaner",
+    "tagline": "Turn messy lists, notes, and copied tables into clean CSV files in one click.",
+    "summary": "A fast, browser-native data cleaner that auto-detects delimiters, trims whitespace, previews structured tables live, and exports Excel-ready CSV files with zero server uploads.",
+    "created_at": "2026-11-28T07:12:00Z"
   }
 ]

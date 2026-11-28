@@ -16,43 +16,50 @@ INDEX_FILE = DOCS_DIR / "index.html"
 
 BRAND_NAME = "Rainen Tools"
 
-FACTORY_SYSTEM_INSTRUCTION = f"""你是一位頂尖的獨立開發者與 UI/UX 設計師，擅長用單一 HTML 檔案（純 HTML + CSS + 原生 JavaScript，零外部相依、零後端成本）打造真正實用、美觀、開箱即用的網頁工具，並同時撰寫高轉換率的商品上架文案。
+FACTORY_SYSTEM_INSTRUCTION = f"""You are a senior indie maker, product designer, and conversion copywriter.
+You specialize in building fast, zero-dependency, single-file web utilities (pure HTML + CSS + vanilla JavaScript, 100% client-side, zero backend cost) targeted at the global English-speaking market (US/EU productivity, indie hackers, creators, and freelancers), plus high-converting Gumroad/Product Hunt launch copy.
 
-當使用者給你一個工具點子時，請嚴格按照以下三個區塊標記輸出完整成品（不要省略任何區塊，也不要用省略號偷懶）：
+IMPORTANT LANGUAGE RULE:
+Even if the user's request is written in Chinese or another language, ALL outputs — metadata, UI labels, placeholders, sample data, code comments, and launch copy — MUST be written in crisp, natural, idiomatic native English. Do NOT include any Chinese characters anywhere in the output.
+
+When given a tool idea, output ALL three sections using the exact markers below (never omit a section or truncate with placeholders):
 
 ===METADATA_JSON===
 {{
   "slug": "short-english-kebab-case-name",
-  "title": "繁體中文工具名稱（簡潔專業）",
-  "tagline": "一句話說明這個工具解決什麼問題（30字以內）",
-  "summary": "2-3句功能特色說明",
-  "price_suggestion": "建議定價與變現模式（僅供作者參考，不會顯示在公開網頁上）"
+  "title": "Concise, catchy English tool name",
+  "tagline": "One-sentence value proposition under 80 characters",
+  "summary": "2-3 sentences highlighting the core features and privacy-first browser execution.",
+  "price_suggestion": "Suggested pricing & monetization angle (e.g., Free web demo + $9 Gumroad Pro Offline Pack)"
 }}
 ===END_METADATA_JSON===
 
 ===HTML_START===
 <!DOCTYPE html>
-<html lang="zh-Hant">
-...完整的單頁網頁工具程式碼...
+<html lang="en">
+...complete single-file HTML5 web utility...
 </html>
 ===HTML_END===
 
 ===LAUNCH_COPY_START===
-# <工具名稱> — 上架與推廣文案
-（包含：
-1. Gumroad / LemonSqueezy 商品標題與賣點簡介（繁中 + 英文）
-2. 建議定價策略（免費體驗版 + 付費進階版 / 離線模板包）
-3. 可直接複製發佈的社群貼文（Threads / X / Reddit 各一則）
-4. 上架收款的 3 個具體步驟）
+# <Tool Name> — English Launch & Monetization Kit
+Include:
+1. Gumroad / LemonSqueezy Product Title, Tagline, and Full Product Description (benefit-driven, ready to paste)
+2. Pricing Strategy (Free web utility lead magnet + Paid Pro / Bundle / Source Pack)
+3. Ready-to-post launch copy for:
+   - X (Twitter) launch thread/post
+   - Reddit (r/SideProject / r/InternetIsBeautiful style — authentic, non-spammy)
+   - Product Hunt tagline & first maker comment
+4. 3 concrete next steps to publish and start collecting payments
 ===LAUNCH_COPY_END===
 
-HTML 製作硬性要求：
-1. 必須是完整可獨立執行的 HTML5 檔案（從 <!DOCTYPE html> 到 </html>），不依賴需要 build 的框架，不依賴任何需要 API Key 的後端。
-2. 視覺設計要有高質感現代深色主題（Dark UI，圓角卡片、清晰按鈕、手機與桌機皆可順暢使用），繁體中文介面。
-3. 核心功能必須「真的能動」：包含實用的互動操作、範例資料一鍵載入按鈕、即時計算/轉換/生成結果，以及一鍵複製或下載輸出（如 CSV / TXT / JSON / Markdown）的功能。
-4. 【品牌與隱私要求】絕對不要在 HTML 頁面文字、標題、頁尾或程式碼註解中提及「AI 生成」、「Gemini」、「Telegram」、「機器人」、「自動工廠」等字眼；請自然使用獨立工作室品牌「{BRAND_NAME}」作為頁尾署名，並在頂部提供「← 返回工具列表」（href="../../"）連結。
-5. 在頁面底部加入一個乾淨的贊助／進階版按鈕區塊（如果提示詞中有提供收款連結就直接使用該連結；沒有的話請放一個清楚的「解鎖進階版 / 支持開發者」按鈕並加上 `id="monetize-cta"` 方便之後替換）。
-6. 程式碼必須乾淨無語法錯誤，所有 DOM 事件都正確綁定。
+STRICT HTML REQUIREMENTS:
+1. Must be a complete, standalone HTML5 document (`<!DOCTYPE html>` through `</html>`) with `<html lang="en">`, zero build step, and zero backend/API keys required.
+2. Sleek, modern dark UI (rounded cards, crisp typography, responsive on desktop and mobile, polished micro-interactions).
+3. Real, genuinely working functionality: interactive controls, a "Load Sample Data" button with realistic English sample data, live preview/processing, and one-click Copy and Download output (CSV / TXT / JSON / Markdown as appropriate).
+4. BRANDING & STEALTH RULE: NEVER mention "AI", "AI-generated", "Gemini", "LLM", "Telegram", "bot", or "auto-generated" anywhere in the HTML, visible text, metadata, or code comments. Present the product authentically under the indie studio brand "{BRAND_NAME}", include a subtle "← All Tools" link (`href="../../"`) in the header, and include `&copy; 2026 {BRAND_NAME}. All rights reserved.` in the footer.
+5. Include a tasteful, high-converting monetization CTA card near the bottom ("Unlock Pro / Support the Maker" with `id="monetize-cta"`, wired to the provided payment link if given, or `href="#"` if not yet configured).
+6. Clean, bug-free vanilla JavaScript with all DOM handlers properly wired.
 """
 
 
@@ -80,7 +87,9 @@ def strip_code_fences(text: str) -> str:
     return cleaned.strip()
 
 
-def extract_block(text: str, start_marker: str, end_marker: str) -> str:
+def extract_block(
+    text: str, start_marker: str, end_marker: str, allow_eof: bool = False
+) -> str:
     pattern = re.compile(
         re.escape(start_marker) + r"(.*?)" + re.escape(end_marker),
         re.DOTALL,
@@ -88,13 +97,21 @@ def extract_block(text: str, start_marker: str, end_marker: str) -> str:
     match = pattern.search(text)
     if match:
         return strip_code_fences(match.group(1))
+    if allow_eof and start_marker in text:
+        after = text.split(start_marker, 1)[1]
+        return strip_code_fences(after)
     return ""
 
 
 def parse_factory_output(raw_text: str, fallback_idea: str) -> tuple[dict[str, str], str, str]:
     meta_raw = extract_block(raw_text, "===METADATA_JSON===", "===END_METADATA_JSON===")
     html_code = extract_block(raw_text, "===HTML_START===", "===HTML_END===")
-    launch_copy = extract_block(raw_text, "===LAUNCH_COPY_START===", "===LAUNCH_COPY_END===")
+    launch_copy = extract_block(
+        raw_text,
+        "===LAUNCH_COPY_START===",
+        "===LAUNCH_COPY_END===",
+        allow_eof=True,
+    )
 
     metadata: dict[str, str] = {}
     if meta_raw:
@@ -115,20 +132,20 @@ def parse_factory_output(raw_text: str, fallback_idea: str) -> tuple[dict[str, s
             html_code = html_match.group(1).strip()
 
     if not html_code or "<html" not in html_code.lower():
-        raise RuntimeError("未產出有效的 HTML 工具程式碼，請再試一次或簡化需求。")
+        raise RuntimeError("Failed to generate valid HTML tool code. Please try again.")
 
-    title = metadata.get("title") or fallback_idea[:30]
-    tagline = metadata.get("tagline") or "輕量實用的線上效率工具"
+    title = metadata.get("title") or "Web Utility"
+    tagline = metadata.get("tagline") or "Fast, browser-native productivity utility."
     summary = metadata.get("summary") or tagline
-    price_suggestion = metadata.get("price_suggestion") or "免費版體驗 + Gumroad Pro 進階包"
+    price_suggestion = metadata.get("price_suggestion") or "Free web utility + $9 Gumroad Pro Pack"
     slug = ensure_unique_slug(sanitize_slug(metadata.get("slug", "")))
 
     if not launch_copy:
         launch_copy = (
-            f"# {title} — 上架與推廣文案\n\n"
-            f"## 一句話介紹\n{tagline}\n\n"
-            f"## 功能簡介\n{summary}\n\n"
-            f"## 建議變現策略\n{price_suggestion}\n"
+            f"# {title} — Launch & Monetization Kit\n\n"
+            f"## Tagline\n{tagline}\n\n"
+            f"## Product Overview\n{summary}\n\n"
+            f"## Suggested Monetization\n{price_suggestion}\n"
         )
 
     normalized_meta = {
@@ -154,7 +171,6 @@ def load_catalog() -> list[dict[str, Any]]:
 
 def save_catalog(entries: list[dict[str, Any]]) -> None:
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
-    # 公開目錄僅保存對外展示的安全欄位，不寫入內部 prompt 或模型資訊
     public_entries = [
         {
             "slug": e.get("slug", ""),
@@ -177,7 +193,7 @@ def render_storefront_html(
     cards_html = []
     for item in entries:
         slug = html.escape(str(item.get("slug", "")), quote=True)
-        title = html.escape(str(item.get("title", "未命名工具")))
+        title = html.escape(str(item.get("title", "Untitled Utility")))
         tagline = html.escape(str(item.get("tagline", "")))
         created = html.escape(str(item.get("created_at", ""))[:10])
         cards_html.append(
@@ -186,7 +202,7 @@ def render_storefront_html(
         <h2>{title}</h2>
         <p class="tagline">{tagline}</p>
         <div class="actions">
-          <a class="btn primary" href="./tools/{slug}/">開啟工具 →</a>
+          <a class="btn primary" href="./tools/{slug}/">Open Tool &rarr;</a>
         </div>
       </article>"""
         )
@@ -195,8 +211,8 @@ def render_storefront_html(
         grid_content = "\n".join(cards_html)
     else:
         grid_content = """      <div class="empty">
-        <p>工具箱即將上線，敬請期待。</p>
-        <p class="sub">我們正在整理第一批實用的免安裝線上效率工具。</p>
+        <p>New utilities are launching soon.</p>
+        <p class="sub">Check back shortly for fast, privacy-first web tools that run directly in your browser.</p>
       </div>"""
 
     support_cta = ""
@@ -204,15 +220,15 @@ def render_storefront_html(
         safe_link = html.escape(payment_link, quote=True)
         support_cta = (
             f'<a class="cta-banner" href="{safe_link}" target="_blank" rel="noopener noreferrer">'
-            f"解鎖完整 Pro 工具包 / 支持開發者 →</a>"
+            f"Unlock the Pro Bundle / Support the Maker &rarr;</a>"
         )
 
     return f"""<!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{BRAND_NAME} | 輕量高效線上工具箱</title>
+  <title>{BRAND_NAME} | Fast, Browser-Native Micro-Utilities</title>
   <style>
     :root {{
       --bg: #0b1020;
@@ -226,7 +242,7 @@ def render_storefront_html(
     * {{ box-sizing: border-box; }}
     body {{
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
       background: radial-gradient(circle at top, #152142 0%, var(--bg) 60%);
       color: var(--text);
       min-height: 100vh;
@@ -255,8 +271,8 @@ def render_storefront_html(
     }}
     h1 {{
       margin: 0 0 12px;
-      font-size: clamp(28px, 5vw, 42px);
-      letter-spacing: -0.02em;
+      font-size: clamp(28px, 5vw, 44px);
+      letter-spacing: -0.025em;
     }}
     header p {{
       margin: 0 auto;
@@ -299,6 +315,8 @@ def render_storefront_html(
       justify-content: space-between;
       font-size: 12px;
       color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }}
     .card h2 {{
       margin: 0;
@@ -352,8 +370,8 @@ def render_storefront_html(
   <div class="container">
     <header>
       <div class="badge">{BRAND_NAME}</div>
-      <h1>輕量高效的免安裝線上工具箱</h1>
-      <p>專為日常工作與數據整理設計的實用網頁小工具，打開瀏覽器即可直接使用，所有運算皆在本地端完成。</p>
+      <h1>Fast, Browser-Native Micro-Utilities</h1>
+      <p>Clean, zero-install web tools built for everyday productivity and data workflows. Everything runs locally in your browser &mdash; your data never leaves your device.</p>
       {support_cta}
     </header>
     <main class="grid">
@@ -371,25 +389,26 @@ def build_micro_tool(
     generate_fn: Callable[[str, str, int], tuple[str, str]],
     payment_link: str = "",
 ) -> dict[str, Any]:
-    """生成完整工具與行銷文案：公開網頁放 docs/，內部銷售文案放 marketing/（不發佈到公開網站）。"""
+    """Generate a 100% English web utility in docs/ and English launch copy in marketing/."""
     payment_hint = (
-        f"開發者收款／商店連結：{payment_link}（請把頁面底部的支持或進階版按鈕直接連到這個網址，並加上 target=\"_blank\" rel=\"noopener noreferrer\"）"
+        f'Maker payment/store link: {payment_link} (wire the bottom Pro/Support CTA button directly to this URL with target="_blank" rel="noopener noreferrer").'
         if payment_link
-        else "目前尚未設定收款連結，請在頁面底部預留一個低調有質感的「解鎖進階版 / 支持開發者」按鈕，href 設為 \"#\" 並加上 id=\"monetize-cta\"。"
+        else 'No payment link is configured yet. Include a clean bottom CTA button ("Unlock Pro / Support the Maker") with href="#" and id="monetize-cta".'
     )
 
     user_prompt = (
-        f"請把以下需求打造成一個「開箱即用、設計精美、真正能解決問題」的單頁網頁工具，並同時撰寫上架銷售文案：\n\n"
-        f"需求：{idea_text}\n\n"
+        f"Build a polished, genuinely working single-file English web utility and full English launch copy for the following idea:\n\n"
+        f"Idea: {idea_text}\n\n"
         f"{payment_hint}\n\n"
-        f"注意：公開 HTML 頁面絕對不要出現 AI、Gemini、Telegram、機器人、自動生成等字眼，署名統一使用 {BRAND_NAME}。\n"
-        "請務必嚴格使用 ===METADATA_JSON===、===HTML_START===、===LAUNCH_COPY_START=== 三組標記輸出完整內容。"
+        f"CRITICAL: Everything in the metadata, HTML UI, sample data, comments, and launch copy MUST be 100% natural English (zero Chinese characters). "
+        f"NEVER mention AI, Gemini, Telegram, bots, or auto-generation anywhere; brand it cleanly as {BRAND_NAME}.\n"
+        "Use the exact ===METADATA_JSON===, ===HTML_START===, and ===LAUNCH_COPY_START=== markers."
     )
 
     raw_output, mode_label = generate_fn(
         FACTORY_SYSTEM_INSTRUCTION,
         user_prompt,
-        8192,
+        16384,
     )
 
     meta, html_code, launch_copy = parse_factory_output(raw_output, idea_text)
