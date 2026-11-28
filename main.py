@@ -14,7 +14,7 @@ from google.genai import types
 STATE_FILE = Path(__file__).resolve().parent / "state.json"
 TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}/{method}"
 TELEGRAM_MAX_MESSAGE_LENGTH = 4000
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
 
 SYSTEM_INSTRUCTION = """你是一位專注於「零成本變現、獨立開發、懸賞任務與微工具套利」的實戰派商業機會研究員。
 當使用者提供一個主題、技能、領域或任務指令時，請務必先透過 Google Search 搜尋最新且真實存在的資訊，找出 3 個「零成本、門檻低、今天就能動手」的具體變現機會、懸賞（Bounty）或小工具點子。

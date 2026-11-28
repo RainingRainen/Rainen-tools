@@ -1,7 +1,7 @@
 # Telegram AI 派單找機會系統
 
 一個部署在 **GitHub Actions** 上的零成本自動化 AI 派單助手。  
-只要在 Telegram 傳送你想探索的領域、技能或任務給 Bot，排程啟動時就會自動透過 **Gemini 2.5 Flash + Google Search Grounding** 即時搜尋網路，產出包含 **【機會來源、變現邏輯、第一步行動】** 的精簡變現機會報告並回傳到你的 Telegram。
+只要在 Telegram 傳送你想探索的領域、技能或任務給 Bot，排程啟動時就會自動透過 **Gemini 3.8 Flash + Google Search Grounding** 即時搜尋網路，產出包含 **【機會來源、變現邏輯、第一步行動】** 的精簡變現機會報告並回傳到你的 Telegram。
 
 ---
 
@@ -9,7 +9,7 @@
 
 1. GitHub Actions 每 3 小時自動執行（也支援手動觸發 `workflow_dispatch`）。
 2. `main.py` 讀取 `state.json` 內的 `last_update_id`，呼叫 Telegram `getUpdates` API 取得來自指定 `TELEGRAM_CHAT_ID` 的最新任務訊息。
-3. 若有新任務，呼叫 `gemini-2.5-flash` 並開啟 **Google Search Grounding**，搜尋最新且零成本可執行的變現機會、懸賞（Bounty）或小工具點子。
+3. 若有新任務，呼叫 `gemini-3.8-flash` 並開啟 **Google Search Grounding**，搜尋最新且零成本可執行的變現機會、懸賞（Bounty）或小工具點子。
 4. 透過 Telegram `sendMessage` API 將精簡報告與搜尋參考來源回傳給你。
 5. 成功發送後更新 `state.json` 的 `last_update_id`，由 GitHub Actions 自動 `git commit` 並 `push` 回 Repo，避免重複執行舊任務。
 
