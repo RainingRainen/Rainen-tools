@@ -4,6 +4,7 @@ import html
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -140,15 +141,33 @@ def extract_grounding_sources(response: Any, max_sources: int = 5) -> list[tuple
     return sources
 
 
-def is_quota_or_model_error(exc: Exception) -> bool:
+def is_fallback_error(exc: Exception) -> bool:
     code = getattr(exc, "code", None)
-    if code in {404, 429}:
+    if code in {404, 429, 500, 502, 503, 504}:
         return True
-    msg = str(exc)
+    msg = str(exc).upper()
     return any(
         marker in msg
-        for marker in ("429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")
+        for marker in (
+            "429",
+            "RESOURCE_EXHAUSTED",
+            "404",
+            "NOT_FOUND",
+            "503",
+            "UNAVAILABLE",
+            "500",
+            "INTERNAL",
+            "DEADLINE_EXCEEDED",
+        )
     )
+
+
+def is_transient_overload(exc: Exception) -> bool:
+    code = getattr(exc, "code", None)
+    if code in {500, 502, 503, 504}:
+        return True
+    msg = str(exc).upper()
+    return any(marker in msg for marker in ("503", "UNAVAILABLE", "HIGH DEMAND", "OVERLOADED"))
 
 
 def fetch_free_bounty_leads(max_items: int = 5) -> list[tuple[str, str]]:
@@ -231,24 +250,30 @@ def generate_opportunity_report(
                     f"{leads_text}"
                 )
 
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(**config_kwargs),
-            )
-            report_text = (response.text or "").strip()
-            if not report_text:
-                raise RuntimeError("Gemini API 回傳內容為空。")
+        max_retries = 2 if not use_search else 1
+        for retry_idx in range(max_retries):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**config_kwargs),
+                )
+                report_text = (response.text or "").strip()
+                if not report_text:
+                    raise RuntimeError("Gemini API 回傳內容為空。")
 
-            sources = extract_grounding_sources(response) if use_search else extra_sources
-            return report_text, sources, mode_label
-        except Exception as exc:
-            last_error = exc
-            if is_quota_or_model_error(exc):
-                print(f"[WARN] {mode_label} 無法使用（配額或模型限制），切換下一個方案：{exc}")
-                continue
-            raise
+                sources = extract_grounding_sources(response) if use_search else extra_sources
+                return report_text, sources, mode_label
+            except Exception as exc:
+                last_error = exc
+                if is_transient_overload(exc) and retry_idx + 1 < max_retries:
+                    print(f"[WARN] {mode_label} 暫時滿載（503），3 秒後重試一次...")
+                    time.sleep(3)
+                    continue
+                if is_fallback_error(exc):
+                    print(f"[WARN] {mode_label} 無法使用（配額/尖峰/模型限制），切換下一個方案：{exc}")
+                    break
+                raise
 
     raise RuntimeError(f"所有 Gemini 方案皆呼叫失敗，最後錯誤：{last_error}")
 
