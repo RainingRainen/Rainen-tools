@@ -1,29 +1,23 @@
 # Rainen Tools
 
-Fast, zero-install, browser-native micro-utilities for everyday productivity and data workflows. Everything runs locally in your browser &mdash; your data never leaves your device.
+Fast, zero-install, browser-native micro-utilities built for everyday productivity and data workflows.
 
-## Live Storefront
+Every tool runs **100% locally in your browser** — no accounts, no tracking, and your files or text never leave your device.
 
-Published via GitHub Pages from the `/docs` directory.
+## Try It Live
 
-## Project Layout
+**Storefront:** https://rainingrainen.github.io/Rainen-tools/
 
-```text
-.
-├── docs/                  # Public static storefront & web utilities
-│   ├── index.html         # Storefront homepage
-│   ├── tools.json         # Public utility catalog
-│   └── tools/<slug>/      # Standalone web utility pages
-├── main.py                # Automation runner
-├── factory.py             # Static utility builder & catalog generator
-└── .github/workflows/     # Scheduled sync & deployment workflow
-```
+## Featured Utilities
 
-## Configuration (GitHub Secrets)
+- **[Text2CSV Cleaner](https://rainingrainen.github.io/Rainen-tools/tools/text-to-csv-cleaner/)** — Paste messy lists, Slack notes, or copied tables to auto-detect delimiters, preview structured columns live, and export Excel-ready UTF-8 CSV files in one click.
 
-| Secret | Required | Description |
-| :--- | :---: | :--- |
-| `TELEGRAM_BOT_TOKEN` | Yes | Bot token for remote commands & notifications |
-| `TELEGRAM_CHAT_ID` | Yes | Authorized numeric Chat ID |
-| `GEMINI_API_KEY` | Yes | API key for build automation |
-| `PAYMENT_LINK` | Optional | Checkout or support URL (e.g., Gumroad, LemonSqueezy, Buy Me a Coffee, Stripe) |
+## Why Rainen Tools?
+
+- **Instant load** — Lightweight static web utilities with zero signup friction.
+- **Privacy by design** — All parsing and formatting happen strictly client-side in your browser.
+- **Built for real workflows** — Clean dark UI, realistic sample presets, and one-click copy or export.
+
+---
+
+&copy; 2026 Rainen Tools. All rights reserved.
