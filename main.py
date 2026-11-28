@@ -14,6 +14,7 @@ from google import genai
 from google.genai import types
 
 from factory import build_micro_tool, load_catalog
+from radar import build_radar_digest, generate_client_pitch, scan_paid_gigs
 
 STATE_FILE = Path(__file__).resolve().parent / "state.json"
 TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}/{method}"
@@ -39,6 +40,11 @@ BUILD_PREFIX_PATTERN = re.compile(
     r"^(?:/build|/make|build\s*:|做一個|幫我做一個|幫我做|開發一個|打造一個)\s*(.+)$",
     re.IGNORECASE | re.DOTALL,
 )
+PITCH_PREFIX_PATTERN = re.compile(
+    r"^(?:/pitch|pitch\s*:|搶單\s*:?|提案\s*:?)\s*(.+)$",
+    re.IGNORECASE | re.DOTALL,
+)
+MAX_SEEN_GIG_IDS = 200
 
 
 def get_required_env(name: str) -> str:
@@ -61,20 +67,27 @@ def get_repo_urls() -> tuple[str, str]:
 
 def load_state() -> dict[str, Any]:
     if not STATE_FILE.exists():
-        return {"last_update_id": 0}
+        return {"last_update_id": 0, "seen_gig_ids": []}
     try:
         with STATE_FILE.open("r", encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
-            return {"last_update_id": 0}
-        return {"last_update_id": int(data.get("last_update_id", 0))}
+            return {"last_update_id": 0, "seen_gig_ids": []}
+        seen_raw = data.get("seen_gig_ids", [])
+        seen_ids = [str(x) for x in seen_raw if x] if isinstance(seen_raw, list) else []
+        return {
+            "last_update_id": int(data.get("last_update_id", 0)),
+            "seen_gig_ids": seen_ids[-MAX_SEEN_GIG_IDS:],
+        }
     except (json.JSONDecodeError, ValueError, OSError) as exc:
         print(f"[WARN] 讀取 state.json 失敗，將重設狀態：{exc}")
-        return {"last_update_id": 0}
+        return {"last_update_id": 0, "seen_gig_ids": []}
 
 
-def save_state(last_update_id: int) -> None:
-    payload = {"last_update_id": int(last_update_id)}
+def save_state(last_update_id: int, seen_gig_ids: list[str] | None = None) -> None:
+    payload: dict[str, Any] = {"last_update_id": int(last_update_id)}
+    if seen_gig_ids:
+        payload["seen_gig_ids"] = seen_gig_ids[-MAX_SEEN_GIG_IDS:]
     with STATE_FILE.open("w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
         f.write("\n")
@@ -497,6 +510,68 @@ def parse_build_idea(task_text: str) -> str | None:
     return idea if idea else None
 
 
+def parse_pitch_post(task_text: str) -> str | None:
+    match = PITCH_PREFIX_PATTERN.match(task_text.strip())
+    if not match:
+        return None
+    post = match.group(1).strip()
+    return post if post else None
+
+
+def run_paid_gig_radar(
+    telegram_token: str,
+    telegram_chat_id: str,
+    gemini_api_key: str,
+    seen_gig_ids: list[str],
+    portfolio_url: str,
+    notify_when_empty: bool = False,
+) -> list[str]:
+    """掃描最新付費外包／懸賞並推送英文搶單提案，回傳更新後的 seen_gig_ids。"""
+    print("[INFO] 啟動主動搶單雷達（GitHub Bounties / Hacker News / Remotive / Reddit OAuth）...")
+    fresh_gigs = scan_paid_gigs(set(seen_gig_ids))
+    if not fresh_gigs:
+        print("[INFO] 本次雷達巡邏沒有發現新的付費單。")
+        if notify_when_empty:
+            send_telegram_message(
+                telegram_token,
+                telegram_chat_id,
+                "📡 主動搶單雷達掃描完成，目前暫無新的高匹配付費單（上次已看過的案件已自動過濾）。",
+            )
+        return seen_gig_ids
+
+    print(f"[INFO] 發現 {len(fresh_gigs)} 筆全新付費單，交由 Gemini 精選並撰寫英文搶單提案...")
+    digest_text, mode_label = build_radar_digest(
+        fresh_gigs,
+        generate_fn=lambda sys_inst, prompt, max_tok: call_gemini_free_models(
+            gemini_api_key, sys_inst, prompt, max_output_tokens=max_tok
+        ),
+        portfolio_url=portfolio_url,
+    )
+
+    header = f"📡 <b>主動搶單雷達 — 發現新付費單！</b>\n🤖 模式：{html.escape(mode_label)}\n\n"
+    tip = (
+        "\n\n⚡ <b>成交加速技巧</b>：\n"
+        "• 在 Reddit r/forhire 或 r/slavelabour 看到心儀貼文？直接貼給我：<code>/pitch 貼文內容</code>\n"
+        "• 想 30 秒做出一個英文線上 Demo 甩給客戶看？直接傳：<code>/build 工具需求</code>"
+    )
+    html_msg = f"{header}{html.escape(digest_text)}{tip}"
+    plain_msg = f"📡 主動搶單雷達 — 發現新付費單！\n🤖 模式：{mode_label}\n\n{digest_text}"
+    send_telegram_message(
+        telegram_token,
+        telegram_chat_id,
+        html_msg,
+        parse_mode="HTML",
+        fallback_text=plain_msg,
+    )
+
+    updated_seen = list(seen_gig_ids)
+    for gig in fresh_gigs:
+        gid = gig.get("id", "")
+        if gid and gid not in updated_seen:
+            updated_seen.append(gid)
+    return updated_seen[-MAX_SEEN_GIG_IDS:]
+
+
 def handle_list_command(
     telegram_token: str, telegram_chat_id: str, repo_url: str, pages_url: str
 ) -> None:
@@ -545,97 +620,160 @@ def main() -> int:
     telegram_chat_id = get_required_env("TELEGRAM_CHAT_ID")
     gemini_api_key = get_required_env("GEMINI_API_KEY")
     payment_link = os.getenv("PAYMENT_LINK", "").strip()
+    event_name = os.getenv("GITHUB_EVENT_NAME", "").strip().lower()
     repo_url, pages_url = get_repo_urls()
+    portfolio_url = f"{pages_url}/" if pages_url else ""
 
     state = load_state()
     last_update_id = state["last_update_id"]
-    print(f"[INFO] 載入狀態：last_update_id={last_update_id}")
+    seen_gig_ids: list[str] = list(state["seen_gig_ids"])
+    print(f"[INFO] 載入狀態：last_update_id={last_update_id}, seen_gigs={len(seen_gig_ids)}")
 
     updates = fetch_updates(telegram_token, last_update_id)
-    if not updates:
-        print("[INFO] 沒有新的 Telegram 訊息，結束執行。")
-        return 0
-
     max_update_id, latest_task = extract_latest_task(updates, telegram_chat_id)
-    if max_update_id is None:
-        print("[INFO] 未取得有效的 update_id，結束執行。")
-        return 0
+    state_changed = False
+    radar_already_ran = False
 
-    if not latest_task:
+    if max_update_id is not None and not latest_task:
         print(
             f"[INFO] 收到 {len(updates)} 筆更新，但沒有來自指定 CHAT_ID 的文字任務。"
             f"更新 last_update_id -> {max_update_id}"
         )
-        save_state(max_update_id)
-        return 0
+        last_update_id = max_update_id
+        state_changed = True
 
-    lower_cmd = latest_task.lower().strip()
+    if latest_task and max_update_id is not None:
+        lower_cmd = latest_task.lower().strip()
 
-    if lower_cmd in {"/start", "/help"}:
-        help_text = (
-            "🤖 Telegram AI 派單找機會 + 微工具自動工廠已就緒！\n\n"
-            "【模式 1：找零成本變現機會】\n"
-            "直接傳送領域或關鍵字，例如：\n"
-            "• 幫我找 AI 小工具或 Python 自動化近期有哪些零成本變現機會\n\n"
-            "【模式 2：微工具自動工廠（自動寫成品＋銷售文案＋上線）】\n"
-            "傳送 /build 加上點子，例如：\n"
-            "• /build 一個把雜亂文字自動整理成 CSV 與 Notion 表格的網頁小工具\n"
-            "• /build 一個加密貨幣交易損益與風報比計算機\n\n"
-            "【其他指令】\n"
-            "• /list — 查看所有已產出的工具與商店連結"
-        )
-        send_telegram_message(telegram_token, telegram_chat_id, help_text)
-        save_state(max_update_id)
-        print(f"[INFO] 已回覆使用說明，更新 last_update_id -> {max_update_id}")
-        return 0
+        if lower_cmd in {"/start", "/help"}:
+            help_text = (
+                "🤖 Rainen Tools 遠端派單 & 主動搶單系統已就緒！\n\n"
+                "【1. 主動找錢雷達】\n"
+                "• /radar — 立刻掃描最新高勝率英文付費單／開源懸賞，並寫好可直接複製的英文提案\n"
+                "  （系統每 3 小時排程也會自動巡邏，只推新單不吵你）\n\n"
+                "【2. Reddit / 外包貼文秒寫搶單提案】\n"
+                "• /pitch <貼上客戶貼文> — 幫你報價評估 + 寫好道地英文私訊（附 Rainen Tools 作品集）\n\n"
+                "【3. 英文微工具自動製造（做 Demo 搶單 / 上架賣）】\n"
+                "• /build <工具點子> — 30 秒生成全英文網頁工具 + 上線 GitHub Pages + 產出英文銷售文案\n"
+                "• /list — 查看所有已上線工具\n\n"
+                "【4. 商業機會研究】\n"
+                "• 直接輸入任意問題或領域關鍵字即可分析"
+            )
+            send_telegram_message(telegram_token, telegram_chat_id, help_text)
+            last_update_id = max_update_id
+            state_changed = True
+            print(f"[INFO] 已回覆使用說明，更新 last_update_id -> {max_update_id}")
 
-    if lower_cmd == "/list":
-        handle_list_command(telegram_token, telegram_chat_id, repo_url, pages_url)
-        save_state(max_update_id)
-        print(f"[INFO] 已回覆工具清單，更新 last_update_id -> {max_update_id}")
-        return 0
+        elif lower_cmd == "/list":
+            handle_list_command(telegram_token, telegram_chat_id, repo_url, pages_url)
+            last_update_id = max_update_id
+            state_changed = True
+            print(f"[INFO] 已回覆工具清單，更新 last_update_id -> {max_update_id}")
 
-    build_idea = parse_build_idea(latest_task)
-    if build_idea:
-        print(f"[INFO] 進入微工具自動工廠模式：{build_idea}")
-        result = build_micro_tool(
-            idea_text=build_idea,
-            generate_fn=lambda sys_inst, prompt, max_tok: call_gemini_free_models(
-                gemini_api_key, sys_inst, prompt, max_output_tokens=max_tok
-            ),
-            payment_link=payment_link,
-        )
-        html_msg, plain_msg = format_factory_result_messages(
-            result, repo_url, pages_url, has_payment_link=bool(payment_link)
-        )
-        send_telegram_message(
+        elif lower_cmd == "/radar":
+            new_seen = run_paid_gig_radar(
+                telegram_token,
+                telegram_chat_id,
+                gemini_api_key,
+                seen_gig_ids,
+                portfolio_url,
+                notify_when_empty=True,
+            )
+            seen_gig_ids = new_seen
+            last_update_id = max_update_id
+            state_changed = True
+            radar_already_ran = True
+            print(f"[INFO] 手動雷達執行完畢，更新 last_update_id -> {max_update_id}")
+
+        elif parse_pitch_post(latest_task):
+            client_post = parse_pitch_post(latest_task) or ""
+            print("[INFO] 進入客戶搶單提案模式 (/pitch)...")
+            pitch_text, mode_label = generate_client_pitch(
+                client_post,
+                generate_fn=lambda sys_inst, prompt, max_tok: call_gemini_free_models(
+                    gemini_api_key, sys_inst, prompt, max_output_tokens=max_tok
+                ),
+                portfolio_url=portfolio_url,
+            )
+            html_msg = (
+                f"✉️ <b>英文搶單私訊已生成</b>\n"
+                f"🤖 模式：{html.escape(mode_label)}\n\n"
+                f"{html.escape(pitch_text)}"
+            )
+            plain_msg = f"✉️ 英文搶單私訊已生成\n🤖 模式：{mode_label}\n\n{pitch_text}"
+            send_telegram_message(
+                telegram_token,
+                telegram_chat_id,
+                html_msg,
+                parse_mode="HTML",
+                fallback_text=plain_msg,
+            )
+            last_update_id = max_update_id
+            state_changed = True
+            print(f"[INFO] 搶單私訊已送出，更新 last_update_id -> {max_update_id}")
+
+        elif parse_build_idea(latest_task):
+            build_idea = parse_build_idea(latest_task) or ""
+            print(f"[INFO] 進入英文微工具工廠模式：{build_idea}")
+            result = build_micro_tool(
+                idea_text=build_idea,
+                generate_fn=lambda sys_inst, prompt, max_tok: call_gemini_free_models(
+                    gemini_api_key, sys_inst, prompt, max_output_tokens=max_tok
+                ),
+                payment_link=payment_link,
+            )
+            html_msg, plain_msg = format_factory_result_messages(
+                result, repo_url, pages_url, has_payment_link=bool(payment_link)
+            )
+            send_telegram_message(
+                telegram_token,
+                telegram_chat_id,
+                html_msg,
+                parse_mode="HTML",
+                fallback_text=plain_msg,
+            )
+            last_update_id = max_update_id
+            state_changed = True
+            print(f"[INFO] 微工具已產出（{result['slug']}），更新 last_update_id -> {max_update_id}")
+
+        else:
+            print(f"[INFO] 進入找機會研究模式：{latest_task}")
+            report_text, sources, mode_label = generate_opportunity_report(
+                gemini_api_key, latest_task
+            )
+            formatted_html = format_report_html(latest_task, report_text, sources, mode_label)
+            formatted_plain = format_report_plain(latest_task, report_text, sources, mode_label)
+            send_telegram_message(
+                telegram_token,
+                telegram_chat_id,
+                formatted_html,
+                parse_mode="HTML",
+                fallback_text=formatted_plain,
+            )
+            last_update_id = max_update_id
+            state_changed = True
+            print(f"[INFO] 報告已發送完成，更新 last_update_id -> {max_update_id}")
+
+    # 每 3 小時定時排程啟動時，自動執行主動搶單雷達（只推送未看過的新付費單）
+    if event_name == "schedule" and not radar_already_ran:
+        updated_seen = run_paid_gig_radar(
             telegram_token,
             telegram_chat_id,
-            html_msg,
-            parse_mode="HTML",
-            fallback_text=plain_msg,
+            gemini_api_key,
+            seen_gig_ids,
+            portfolio_url,
+            notify_when_empty=False,
         )
-        save_state(max_update_id)
-        print(f"[INFO] 微工具已產出（{result['slug']}），更新 last_update_id -> {max_update_id}")
-        return 0
+        if updated_seen != seen_gig_ids:
+            seen_gig_ids = updated_seen
+            state_changed = True
 
-    print(f"[INFO] 進入找機會研究模式：{latest_task}")
-    report_text, sources, mode_label = generate_opportunity_report(
-        gemini_api_key, latest_task
-    )
+    if state_changed:
+        save_state(last_update_id, seen_gig_ids)
+        print(f"[INFO] 狀態已寫入：last_update_id={last_update_id}, seen_gigs={len(seen_gig_ids)}")
+    else:
+        print("[INFO] 無新任務且無新狀態變更，結束執行。")
 
-    formatted_html = format_report_html(latest_task, report_text, sources, mode_label)
-    formatted_plain = format_report_plain(latest_task, report_text, sources, mode_label)
-    send_telegram_message(
-        telegram_token,
-        telegram_chat_id,
-        formatted_html,
-        parse_mode="HTML",
-        fallback_text=formatted_plain,
-    )
-
-    save_state(max_update_id)
-    print(f"[INFO] 報告已發送完成，更新 last_update_id -> {max_update_id}")
     return 0
 
 
