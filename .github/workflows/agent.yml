@@ -30,21 +30,26 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Telegram AI Opportunity Agent
+      - name: Run Telegram AI Opportunity Agent & Micro-Tool Factory
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PAYMENT_LINK: ${{ secrets.PAYMENT_LINK }}
         run: python main.py
 
-      - name: Commit and push updated state.json
+      - name: Commit and push updated state.json and generated tools
         run: |
-          if [ -n "$(git status --porcelain state.json)" ]; then
+          if [ -n "$(git status --porcelain state.json docs)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add state.json
-            git commit -m "chore: update last_update_id in state.json [skip ci]"
+            git add state.json docs
+            if [ -n "$(git status --porcelain docs)" ]; then
+              git commit -m "feat(factory): publish new micro-tool and update state"
+            else
+              git commit -m "chore: update last_update_id in state.json [skip ci]"
+            fi
             git push
           else
-            echo "state.json 無變更，略過 commit。"
+            echo "state.json 與 docs 無變更，略過 commit。"
           fi
