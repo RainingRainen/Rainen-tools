@@ -1,4 +1,4 @@
-name: Telegram AI Opportunity Agent
+name: Tools Automation
 
 on:
   schedule:
@@ -10,11 +10,11 @@ permissions:
   contents: write
 
 concurrency:
-  group: telegram-ai-opportunity-agent
+  group: tools-automation-job
   cancel-in-progress: false
 
 jobs:
-  run-agent:
+  build-and-sync:
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Telegram AI Opportunity Agent & Micro-Tool Factory
+      - name: Run sync job
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -38,18 +38,21 @@ jobs:
           PAYMENT_LINK: ${{ secrets.PAYMENT_LINK }}
         run: python main.py
 
-      - name: Commit and push updated state.json and generated tools
+      - name: Commit and push updates
         run: |
-          if [ -n "$(git status --porcelain state.json docs)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain state.json docs marketing)" ]; then
+            git config user.name "RainingRainen"
+            git config user.email "RainingRainen@users.noreply.github.com"
             git add state.json docs
+            if [ -d marketing ]; then
+              git add marketing
+            fi
             if [ -n "$(git status --porcelain docs)" ]; then
-              git commit -m "feat(factory): publish new micro-tool and update state"
+              git commit -m "feat: publish new web utility"
             else
-              git commit -m "chore: update last_update_id in state.json [skip ci]"
+              git commit -m "chore: sync state [skip ci]"
             fi
             git push
           else
-            echo "state.json 與 docs 無變更，略過 commit。"
+            echo "No changes to commit."
           fi

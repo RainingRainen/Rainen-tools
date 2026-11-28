@@ -516,9 +516,9 @@ def handle_list_command(
         title = item.get("title", slug)
         demo = f"{pages_url}/tools/{slug}/" if pages_url else f"docs/tools/{slug}/index.html"
         copy_link = (
-            f"{repo_url}/blob/main/docs/tools/{slug}/LAUNCH_COPY.md"
+            f"{repo_url}/blob/main/marketing/{slug}/LAUNCH_COPY.md"
             if repo_url
-            else f"docs/tools/{slug}/LAUNCH_COPY.md"
+            else f"marketing/{slug}/LAUNCH_COPY.md"
         )
         lines.append(
             f'{idx}. <b>{html.escape(title)}</b>\n'
