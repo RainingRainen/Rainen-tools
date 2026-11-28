@@ -15,9 +15,10 @@ STATE_FILE = Path(__file__).resolve().parent / "state.json"
 TELEGRAM_API_BASE = "https://api.telegram.org/bot{token}/{method}"
 TELEGRAM_MAX_MESSAGE_LENGTH = 4000
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+FALLBACK_FREE_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 SYSTEM_INSTRUCTION = """你是一位專注於「零成本變現、獨立開發、懸賞任務與微工具套利」的實戰派商業機會研究員。
-當使用者提供一個主題、技能、領域或任務指令時，請務必先透過 Google Search 搜尋最新且真實存在的資訊，找出 3 個「零成本、門檻低、今天就能動手」的具體變現機會、懸賞（Bounty）或小工具點子。
+當使用者提供一個主題、技能、領域或任務指令時，請結合可用搜尋工具或最新公開資訊，找出 3 個「零成本、門檻低、今天就能動手」的具體變現機會、懸賞（Bounty）或小工具點子。
 
 輸出規則：
 1. 全程使用繁體中文，語氣精練直接，不要廢話與空泛建議。
@@ -139,33 +140,117 @@ def extract_grounding_sources(response: Any, max_sources: int = 5) -> list[tuple
     return sources
 
 
+def is_quota_or_model_error(exc: Exception) -> bool:
+    code = getattr(exc, "code", None)
+    if code in {404, 429}:
+        return True
+    msg = str(exc)
+    return any(
+        marker in msg
+        for marker in ("429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")
+    )
+
+
+def fetch_free_bounty_leads(max_items: int = 5) -> list[tuple[str, str]]:
+    """從免金鑰公開 API（GitHub Bounties）補充即時開源懸賞線索，失敗則靜默略過。"""
+    leads: list[tuple[str, str]] = []
+    try:
+        resp = requests.get(
+            "https://api.github.com/search/issues",
+            params={
+                "q": "label:bounty state:open",
+                "sort": "updated",
+                "order": "desc",
+                "per_page": max_items,
+            },
+            headers={"Accept": "application/vnd.github+json"},
+            timeout=8,
+        )
+        if resp.ok:
+            for item in resp.json().get("items", [])[:max_items]:
+                title = (item.get("title") or "").strip()
+                url = (item.get("html_url") or "").strip()
+                if title and url:
+                    leads.append((f"[GitHub Bounty] {title}", url))
+    except Exception as exc:
+        print(f"[WARN] 無法取得公開懸賞補充資料（略過）：{exc}")
+    return leads
+
+
 def generate_opportunity_report(
     api_key: str, task_text: str
-) -> tuple[str, list[tuple[str, str]]]:
+) -> tuple[str, list[tuple[str, str]], str]:
     client = genai.Client(api_key=api_key)
 
-    user_prompt = (
+    base_prompt = (
         f"我的任務需求如下：\n{task_text}\n\n"
-        "請針對這項任務，透過即時搜尋找出 3 個最值得立刻嘗試的「零成本、具體可執行」"
+        "請針對這項任務，找出 3 個最值得立刻嘗試的「零成本、具體可執行」"
         "變現機會、懸賞任務或小工具點子，並依規定格式整理成精簡報告。"
     )
 
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=user_prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
-            tools=[types.Tool(google_search=types.GoogleSearch())],
-            temperature=0.7,
-        ),
-    )
+    # 依序嘗試：1) 指定模型 + Google Search Grounding；2) 指定模型免費版模式；3) 免費版備援模型
+    attempts: list[tuple[str, bool]] = [
+        (GEMINI_MODEL, True),
+        (GEMINI_MODEL, False),
+    ]
+    for fallback_model in FALLBACK_FREE_MODELS:
+        if fallback_model != GEMINI_MODEL:
+            attempts.append((fallback_model, False))
 
-    report_text = (response.text or "").strip()
-    if not report_text:
-        raise RuntimeError("Gemini API 回傳內容為空。")
+    free_leads_cache: list[tuple[str, str]] | None = None
+    last_error: Exception | None = None
 
-    sources = extract_grounding_sources(response)
-    return report_text, sources
+    for model_name, use_search in attempts:
+        mode_label = (
+            f"{model_name} + Google Search Grounding"
+            if use_search
+            else f"{model_name}（免費版模式）"
+        )
+        print(f"[INFO] 嘗試呼叫 Gemini：{mode_label}...")
+
+        prompt = base_prompt
+        extra_sources: list[tuple[str, str]] = []
+        config_kwargs: dict[str, Any] = {
+            "system_instruction": SYSTEM_INSTRUCTION,
+            "temperature": 0.7,
+        }
+
+        if use_search:
+            config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+        else:
+            if free_leads_cache is None:
+                free_leads_cache = fetch_free_bounty_leads()
+            if free_leads_cache:
+                extra_sources = free_leads_cache
+                leads_text = "\n".join(
+                    f"- {title} ({url})" for title, url in free_leads_cache
+                )
+                prompt = (
+                    f"{base_prompt}\n\n"
+                    f"以下為近期公開開源懸賞參考線索（若與任務相關可納入，不相關可自行補充更貼切的機會）：\n"
+                    f"{leads_text}"
+                )
+
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(**config_kwargs),
+            )
+            report_text = (response.text or "").strip()
+            if not report_text:
+                raise RuntimeError("Gemini API 回傳內容為空。")
+
+            sources = extract_grounding_sources(response) if use_search else extra_sources
+            return report_text, sources, mode_label
+        except Exception as exc:
+            last_error = exc
+            if is_quota_or_model_error(exc):
+                print(f"[WARN] {mode_label} 無法使用（配額或模型限制），切換下一個方案：{exc}")
+                continue
+            raise
+
+    raise RuntimeError(f"所有 Gemini 方案皆呼叫失敗，最後錯誤：{last_error}")
 
 
 def split_message(text: str, max_length: int = TELEGRAM_MAX_MESSAGE_LENGTH) -> list[str]:
@@ -223,19 +308,29 @@ def send_telegram_message(
 
 
 def format_report_plain(
-    task_text: str, report_text: str, sources: list[tuple[str, str]]
+    task_text: str,
+    report_text: str,
+    sources: list[tuple[str, str]],
+    mode_label: str,
 ) -> str:
-    parts = [f"🎯 任務派單回報\n📌 任務：{task_text}\n\n{report_text}"]
+    parts = [f"🎯 任務派單回報\n📌 任務：{task_text}\n🤖 模式：{mode_label}\n\n{report_text}"]
     if sources:
         links = "\n".join(f"• {title}: {uri}" for title, uri in sources)
-        parts.append(f"\n\n🔎 搜尋參考來源\n{links}")
+        parts.append(f"\n\n🔎 參考來源\n{links}")
     return "".join(parts)
 
 
 def format_report_html(
-    task_text: str, report_text: str, sources: list[tuple[str, str]]
+    task_text: str,
+    report_text: str,
+    sources: list[tuple[str, str]],
+    mode_label: str,
 ) -> str:
-    header = f"🎯 <b>任務派單回報</b>\n📌 任務：{html.escape(task_text)}\n\n"
+    header = (
+        f"🎯 <b>任務派單回報</b>\n"
+        f"📌 任務：{html.escape(task_text)}\n"
+        f"🤖 模式：{html.escape(mode_label)}\n\n"
+    )
     body = html.escape(report_text)
 
     footer = ""
@@ -244,7 +339,7 @@ def format_report_html(
             f'• <a href="{html.escape(uri, quote=True)}">{html.escape(title)}</a>'
             for title, uri in sources
         )
-        footer = f"\n\n🔎 <b>搜尋參考來源</b>\n{links}"
+        footer = f"\n\n🔎 <b>參考來源</b>\n{links}"
 
     return f"{header}{body}{footer}"
 
@@ -290,11 +385,12 @@ def main() -> int:
         return 0
 
     print(f"[INFO] 收到最新任務：{latest_task}")
-    print(f"[INFO] 呼叫 Gemini ({GEMINI_MODEL}) 並啟用 Google Search Grounding...")
-    report_text, sources = generate_opportunity_report(gemini_api_key, latest_task)
+    report_text, sources, mode_label = generate_opportunity_report(
+        gemini_api_key, latest_task
+    )
 
-    formatted_html = format_report_html(latest_task, report_text, sources)
-    formatted_plain = format_report_plain(latest_task, report_text, sources)
+    formatted_html = format_report_html(latest_task, report_text, sources, mode_label)
+    formatted_plain = format_report_plain(latest_task, report_text, sources, mode_label)
     send_telegram_message(
         telegram_token,
         telegram_chat_id,

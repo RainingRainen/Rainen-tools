@@ -84,4 +84,5 @@ python main.py
 - **勿同時設定 Webhook**：本系統使用 Telegram `getUpdates` 輪詢模式，若該 Bot 曾設定過 Webhook，請先呼叫 `deleteWebhook` 移除，否則 `getUpdates` 會回傳錯誤。
 - **Telegram 訊息保留時間**：Telegram 伺服器僅保留未讀取的 `getUpdates` 訊息約 24 小時；每 3 小時排程一次可確保正常讀取不漏訊。
 - **多次連續派單**：若在同一個 3 小時區間內傳送多則訊息，系統會以你傳送的**最新一則任務**為準進行分析，避免重複消耗 API 額度。
+- **Google Search Grounding 與免費方案自動降級**：Google AI Studio 免費版（未綁定計費帳號）對 Gemini 3 系列不支援 API 原生 Google Search Grounding（會回傳 `429 RESOURCE_EXHAUSTED`）。`main.py` 會優先嘗試啟用 Google Search Grounding；若偵測到 429 免費方案限制，會自動切換為免費版模式（搭配免金鑰 GitHub Bounties 公開線索，並依序降級至 `gemini-3.8-flash` → `gemini-3.5-flash-lite`），確保真正零成本運作。若未來在 Google AI Studio 綁定計費帳號（每月仍內含 5,000 次免費搜尋額度），系統會自動切回原生 Google Search Grounding。
 - **GitHub Actions 排程特性**：GitHub Actions 的 `schedule`（cron）在尖峰時段可能會有幾分鐘延遲，且若 Repo 連續 60 天無任何活動，GitHub 會自動暫停排程（手動點一次重新啟用即可）。
